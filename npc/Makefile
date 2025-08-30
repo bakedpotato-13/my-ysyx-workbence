@@ -32,6 +32,12 @@ clean:
 
 sim:
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
-	@echo "Write this Makefile by yourself."
+	#@echo "Write this Makefile by yourself."
+	cd verilator_try && \
+	verilator --cc top.v --exe sim_main.cpp --trace-fst && \
+	cd obj_dir && \
+	make -f Vtop.mk && \
+	./Vtop && \
+	gtkwave wave.fst
 
 -include ../Makefile
