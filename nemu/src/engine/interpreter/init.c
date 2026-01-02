@@ -17,6 +17,7 @@
 
 void sdb_mainloop();
 
+//如果定义了CONFIG_TARGET_AM 就直接让CPU直接测试全部指令直到终止，如果没有就进入我们简易调试器里
 void engine_start() {
 #ifdef CONFIG_TARGET_AM
   cpu_exec(-1);

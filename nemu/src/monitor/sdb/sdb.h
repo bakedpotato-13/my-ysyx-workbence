@@ -18,6 +18,14 @@
 
 #include <common.h>
 
+typedef struct watchpoint WP;
+
 word_t expr(char *e, bool *success);
+bool scan_watchpoint_change();
+WP* add_watchpoint(const char* expr_str);
+bool delete_watchpoint(int NO);
+void list_watchpoints();
+
+
 
 #endif

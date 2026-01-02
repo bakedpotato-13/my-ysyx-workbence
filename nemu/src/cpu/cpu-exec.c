@@ -18,12 +18,15 @@
 #include <cpu/difftest.h>
 #include <locale.h>
 
+#include <debug.h>
+
+
 /* The assembly code of instructions executed is only output to the screen
  * when the number of instructions executed is less than this value.
  * This is useful when you use the `si' command.
  * You can modify this value as you want.
  */
-#define MAX_INST_TO_PRINT 10
+#define MAX_INST_TO_PRINT 10        // 最大打印指令数 防止刷屏
 
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
@@ -32,18 +35,23 @@ static bool g_print_step = false;
 
 void device_update();
 
-static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
+static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {  //追踪与差分测试
 #ifdef CONFIG_ITRACE_COND
   if (ITRACE_COND) { log_write("%s\n", _this->logbuf); }
 #endif
   if (g_print_step) { IFDEF(CONFIG_ITRACE, puts(_this->logbuf)); }
   IFDEF(CONFIG_DIFFTEST, difftest_step(_this->pc, dnpc));
+#ifdef CONFIG_WATCHPOINT   //选择是否开启监视点功能
+  if (scan_watchpoint_change()) {
+    nemu_state.state = NEMU_STOP; // 如果监视点触发，则暂停NEMU
+  }
+#endif
 }
 
 static void exec_once(Decode *s, vaddr_t pc) {
   s->pc = pc;
   s->snpc = pc;
-  isa_exec_once(s);
+  isa_exec_once(s);        //调用体系结构相关的执行函数（解码、执行一条指令）
   cpu.pc = s->dnpc;
 #ifdef CONFIG_ITRACE
   char *p = s->logbuf;
@@ -62,7 +70,7 @@ static void exec_once(Decode *s, vaddr_t pc) {
   int space_len = ilen_max - ilen;
   if (space_len < 0) space_len = 0;
   space_len = space_len * 3 + 1;
-  memset(p, ' ', space_len);
+  memset(p, ' ', space_len);           // 填充指令反汇编与机器码之间的空格 void *memset(void *s, int c, size_t n);
   p += space_len;
 
   void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte);
@@ -77,7 +85,7 @@ static void execute(uint64_t n) {
     exec_once(&s, cpu.pc);
     g_nr_guest_inst ++;
     trace_and_difftest(&s, cpu.pc);
-    if (nemu_state.state != NEMU_RUNNING) break;
+    if (nemu_state.state != NEMU_RUNNING) break;    //如果仿真器状态变化则退出（如果遇到监视点等）
     IFDEF(CONFIG_DEVICE, device_update());
   }
 }
@@ -91,6 +99,7 @@ static void statistic() {
   else Log("Finish running in less than 1 us and can not calculate the simulation frequency");
 }
 
+//断言失败报告，显示寄存器状态和运行统计信息
 void assert_fail_msg() {
   isa_reg_display();
   statistic();
@@ -111,7 +120,7 @@ void cpu_exec(uint64_t n) {
   execute(n);
 
   uint64_t timer_end = get_time();
-  g_timer += timer_end - timer_start;
+  g_timer += timer_end - timer_start;  // 统计CPU执行时间
 
   switch (nemu_state.state) {
     case NEMU_RUNNING: nemu_state.state = NEMU_STOP; break;

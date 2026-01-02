@@ -61,3 +61,11 @@ else
 # Include rules to build NEMU
 include $(NEMU_HOME)/scripts/native.mk
 endif
+
+.PHONY: count_lines
+
+count_lines:
+	@echo "所有 .c 文件总行数："
+	@find . -type f -name "*.c" | xargs cat | wc -l
+	@echo "所有 .h 文件总行数："
+	@find . -type f -name "*.h" | xargs cat | wc -l
