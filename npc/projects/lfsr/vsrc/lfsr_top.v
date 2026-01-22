@@ -80,6 +80,7 @@ module lfsr_top #(
                     // about to accept new state (sync1)
                     // detect transition released->pressed in logical sense:
                     // released == (not pressed_level), pressed == pressed_level
+                    // 判断当前状态！=新状态，且新状态为
                     if ((filtered != pressed_level) && (sync1 == pressed_level)) begin
                         // step LFSR now (atomic here)
                         lfsr <= {feedback, lfsr[7:1]}; // right shift insert feedback at MSB

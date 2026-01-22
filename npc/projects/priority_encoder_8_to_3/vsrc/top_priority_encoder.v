@@ -69,7 +69,7 @@ hex7seg u_hex (
     .seg(seg)
 );
 
-// 若数码管极性为 common-cathode（active HIGH），请取反： assign HEX0 = ~seg;
+
 assign HEX0 = seg;
 
 endmodule

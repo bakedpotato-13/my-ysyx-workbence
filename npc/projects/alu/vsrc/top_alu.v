@@ -49,7 +49,7 @@ module top_alu #(
   // ------------------------
   // simple synchronizers + edge detect for four buttons
   // ------------------------
-  reg sync_f0_0, sync_f0_1, prev_sync_f
+  reg sync_f0_0, sync_f0_1, prev_sync_f0;
   reg sync_f1_0, sync_f1_1, prev_sync_f1;
   reg sync_f2_0, sync_f2_1, prev_sync_f2;
   reg sync_cf_0,  sync_cf_1,  prev_sync_cf;

@@ -173,7 +173,7 @@ module keyboard_display_core(
         end
     end
 
-    //3. 数码管输出
+    //数码管输出
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
             seg0 <= 7'b1111111; seg1 <= 7'b1111111; seg2 <= 7'b1111111; seg3 <= 7'b1111111;

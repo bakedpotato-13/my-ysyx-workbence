@@ -1,9 +1,5 @@
 
-// btn_debouncer.v (宽度/比较已修正，适合 Verilator 警告严谨模式)
-// - Synchronize async button into clk domain (2-stage)
-// - Debounce by requiring N consecutive stable samples (parameterizable)
-// - Output a single-cycle pulse 'pulse' on the pressed edge (released->pressed).
-// - Set ACTIVE_LOW=1 for pressed == 0 (default). For active-high button set ACTIVE_LOW=0.
+
 
 module btn_debouncer #(
     parameter integer CNT_WIDTH = 4,                  // width of counter for debounce interval (small for sim)
