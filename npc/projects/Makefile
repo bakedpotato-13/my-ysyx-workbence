@@ -68,7 +68,7 @@ SRC_AUTO_BIND := $(abspath $(BUILD_DIR)/auto_bind.cpp)
 ALL_CSRC := $(wildcard $(CDIR)/*.cpp)
 
 # 区分 sim 与 nvsim 的 C 源，避免 multiple main，并确保 sim 不依赖 auto_bind
-CSRCS_SIM := $(filter-out $(CDIR)/nvsim_main.cpp,$(ALL_CSRC))
+CSRCS_SIM := $(filter-out $(CDIR)/main.cpp,$(ALL_CSRC))
 CSRCS_NVSIM := $(filter-out $(CDIR)/sim_main.cpp,$(ALL_CSRC)) $(SRC_AUTO_BIND)
 
 # project.mk 可以设置 EXTRA_INC 和 EXTRA_CXXFLAGS（可选）
@@ -158,7 +158,7 @@ _run_and_view:
 	fi
 
 # ------------------------------------------------------------
-# nvsim: NVBoard 仿真（保持原有功能，修复 include/link 路径问题）
+# nvsim: NVBoard 仿真
 nvsim: check_nvboard _check_vsrc $(SRC_AUTO_BIND)
 	@mkdir -p $(BUILD_DIR) $(OBJ_DIR)
 	@echo "=== NVBoard simulation (nvsim) ==="

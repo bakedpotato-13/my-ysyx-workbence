@@ -124,7 +124,8 @@ void list_watchpoints() {
   if (!wp) { printf("无监视点\n"); return; }
   printf("%-6s %-24s %-10s\n", "Num", "Expr", "Old Value");
   while (wp) {
-    printf("%-6d %-24s %-10u\n", wp->NO, wp->expr, wp->old_value);
+    //printf("%-6d %-24s %-10u\n", wp->NO, wp->expr, wp->old_value);
+    printf("%-6d %-24s 0x%08x\n", wp->NO, wp->expr, wp->old_value);
     wp = wp->next;
   }
 }
@@ -137,7 +138,8 @@ bool scan_watchpoint_change() {
     bool success = true;
     word_t cur_value = expr(wp->expr, &success);
     if (success && cur_value != wp->old_value) {
-      printf("监视点 %d 触发: %s\n  old = %u\n  new = %u\n", wp->NO, wp->expr, wp->old_value, cur_value);
+      //printf("监视点 %d 触发: %s\n  old = %u\n  new = %u\n", wp->NO, wp->expr, wp->old_value, cur_value);
+      printf("监视点 %d 触发: %s\n  old = 0x%08x\n  new = 0x%08x\n", wp->NO, wp->expr, wp->old_value, cur_value);
       wp->old_value = cur_value;
       hit = true;
       // 此处可多点并发触发，也可直接break;

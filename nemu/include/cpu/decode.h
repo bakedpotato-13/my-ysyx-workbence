@@ -96,7 +96,7 @@ finish:
   } \
 } while (0)
 
-#define INSTPAT_START(name) { const void * __instpat_end = &&concat(__instpat_end_, name);
+#define INSTPAT_START(name) { const void * __instpat_end = &&concat(__instpat_end_, name); //定义一个跳转指针指向当前块结尾指针
 #define INSTPAT_END(name)   concat(__instpat_end_, name): ; }
 
 #endif

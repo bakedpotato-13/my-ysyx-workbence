@@ -52,7 +52,7 @@ static void exec_once(Decode *s, vaddr_t pc) {
   s->pc = pc;
   s->snpc = pc;
   isa_exec_once(s);        //调用体系结构相关的执行函数（解码、执行一条指令）
-  cpu.pc = s->dnpc;
+  cpu.pc = s->dnpc;        //更新CPU的程序计数器
 #ifdef CONFIG_ITRACE
   char *p = s->logbuf;
   p += snprintf(p, sizeof(s->logbuf), FMT_WORD ":", s->pc);

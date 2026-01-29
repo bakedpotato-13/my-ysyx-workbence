@@ -3,12 +3,11 @@
 
 // **MAY SUBJECT TO CHANGE IN THE FUTURE**
 
-//这段宏的意思是
 #define AM_DEVREG(id, reg, perm, ...) \
   enum { AM_##reg = (id) }; \
   typedef struct { __VA_ARGS__; } AM_##reg##_T;
 
-AM_DEVREG( 1, UART_CONFIG,  RD, bool present);  //这个参数RD WR展开时没有用主要是提醒我是只读设备和只写设备
+AM_DEVREG( 1, UART_CONFIG,  RD, bool present);
 AM_DEVREG( 2, UART_TX,      WR, char data);
 AM_DEVREG( 3, UART_RX,      RD, char data);
 AM_DEVREG( 4, TIMER_CONFIG, RD, bool present, has_rtc);
@@ -44,7 +43,6 @@ AM_DEVREG(24, NET_RX,       WR, Area buf);
   _(LCTRL) _(APPLICATION) _(LALT) _(SPACE) _(RALT) _(RCTRL) \
   _(UP) _(DOWN) _(LEFT) _(RIGHT) _(INSERT) _(DELETE) _(HOME) _(END) _(PAGEUP) _(PAGEDOWN)
 
-//上面这个宏和下面这个宏生成AM_KEY_ESCAPE之类的
 #define AM_KEY_NAMES(key) AM_KEY_##key,
 enum {
   AM_KEY_NONE = 0,

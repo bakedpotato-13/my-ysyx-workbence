@@ -26,6 +26,7 @@ WP* add_watchpoint(const char* expr_str);
 bool delete_watchpoint(int NO);
 void list_watchpoints();
 
+//static void batch_test_expr();
 
 
 #endif

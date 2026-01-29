@@ -45,6 +45,34 @@ static char* rl_gets() {           //实现整行读入
   return line_read;
 }
 
+static void batch_test_expr() {
+  FILE *fp = fopen("/home/miller/Desktop/ysyx-workbench/nemu/tools/gen-expr/input", "r");
+  if (!fp) {
+    printf("No input file, skip auto expr test.\n");
+    return;
+  }
+  char buf[65536];
+    int line = 0, pass = 0;
+  while (fgets(buf, sizeof(buf), fp)) {
+    unsigned std_ans;
+    char exp[65536];
+    if (sscanf(buf, "%u %[^\n]", &std_ans, exp) != 2) continue;
+    bool success = true;
+    word_t my_ans = expr(exp, &success);
+    if (!success) {
+      printf("Line %d: expr failed! exp=%s\n", line+1, exp);
+    } else if (my_ans != std_ans) {
+      printf("Line %d: mismatch! std=%u mine=%u exp=%s\n", line+1, std_ans, my_ans, exp);
+    } else {
+      pass++;
+    }
+    line++;
+  }
+  // printf("[expr auto test] Pass %d / %d\n", pass, line);
+  printf("pass:%d all:%d\n", pass, line);
+  fclose(fp);
+}
+
 static int cmd_c(char *args) {
   cpu_exec(-1);
   return 0;
@@ -66,6 +94,7 @@ static int cmd_x(char *args);
 static int cmd_p(char *args);
 static int cmd_w(char *args);
 static int cmd_d(char *args);
+static int cmd_ext(char *args);
 
 
 static struct {
@@ -82,12 +111,17 @@ static struct {
   { "p", "表达式求值/测试表达式分词", cmd_p},
   { "w", "设置监视点: w EXPR", cmd_w},
   { "d", "删除监视点: d N", cmd_d},
+  { "ext", "表达式测试: ext", cmd_ext },
   /* TODO: Add more commands */
 
 };
 
 #define NR_CMD ARRLEN(cmd_table)
 
+static int cmd_ext(char *args) {
+  batch_test_expr();
+  return 0;
+}
 static int cmd_help(char *args) {
   /* extract the first argument */
   char *arg = strtok(NULL, " ");
@@ -185,7 +219,7 @@ static int cmd_x(char *args) {
       printf("0x%08x: ", addr + i * 4);
 
     word_t data = paddr_read(addr + i * 4, 4); // 读4字节
-    printf("%08x ", data);
+    printf("0x%08x ", data);
     if ((i + 1) % 4 == 0)
       printf("\n");
   }
@@ -235,6 +269,7 @@ void sdb_set_batch_mode() {
 
 void sdb_mainloop() {
   if (is_batch_mode) {
+    printf("进入批处理模式\n");
     cmd_c(NULL);
     return;
   }
