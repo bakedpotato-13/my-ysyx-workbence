@@ -15,6 +15,11 @@
 
 PROJECT ?= npc
 
+ifeq ($(strip $(OPEN_WAVE)),0)
+  # 只有显式OPEN_WAVE=0时才为0，什么都不做
+else
+  OPEN_WAVE = 1
+endif
 # -----------------------
 # 解析并定位 Makefile 的路径
 MAKEFILE_PATH := $(realpath $(firstword $(MAKEFILE_LIST)))
@@ -146,15 +151,20 @@ _build_sim:
 _run_and_view:
 	@echo "Running simulation binary (if exists) ..."
 	@if [ -x "$(abspath $(BIN))" ]; then "$(abspath $(BIN))"; else echo "No executable found at $(abspath $(BIN)) to run."; fi
-	@# 自动打开波形（优先 wave.fst，再 wave.vcd），检查当前工作目录与项目 build 目录
-	@if command -v gtkwave >/dev/null 2>&1; then \
-		if [ -f "wave.fst" ]; then echo "Opening wave.fst"; gtkwave "wave.fst"; \
-		elif [ -f "$(BUILD_DIR)/wave.fst" ]; then echo "Opening $(BUILD_DIR)/wave.fst"; gtkwave "$(BUILD_DIR)/wave.fst"; \
-		elif [ -f "wave.vcd" ]; then echo "Opening wave.vcd"; gtkwave "wave.vcd"; \
-		elif [ -f "$(BUILD_DIR)/wave.vcd" ]; then echo "Opening $(BUILD_DIR)/wave.vcd"; gtkwave "$(BUILD_DIR)/wave.vcd"; \
-		else echo "No waveform file found (wave.fst / wave.vcd)."; fi \
+# 	自动打开波形（优先 wave.fst，再 wave.vcd），检查当前工作目录与项目 build 目录
+# 	@if [ $(OPEN_WAVE) -eq 1 ]; then 
+	@if [ "$(OPEN_WAVE)" = "1" ]; then \
+		if command -v gtkwave >/dev/null 2>&1; then \
+			if [ -f "wave.fst" ]; then echo "Opening wave.fst"; gtkwave "wave.fst"; \
+			elif [ -f "$(BUILD_DIR)/wave.fst" ]; then echo "Opening $(BUILD_DIR)/wave.fst"; gtkwave "$(BUILD_DIR)/wave.fst"; \
+			elif [ -f "wave.vcd" ]; then echo "Opening wave.vcd"; gtkwave "wave.vcd"; \
+			elif [ -f "$(BUILD_DIR)/wave.vcd" ]; then echo "Opening $(BUILD_DIR)/wave.vcd"; gtkwave "$(BUILD_DIR)/wave.vcd"; \
+			else echo "No waveform file found (wave.fst / wave.vcd)."; fi; \
+		else \
+			echo "gtkwave not found in PATH; skip opening waveform."; \
+		fi; \
 	else \
-		echo "gtkwave not found in PATH; skip opening waveform."; \
+		echo "Waveform viewing is disabled (OPEN_WAVE=0)."; \
 	fi
 
 # ------------------------------------------------------------

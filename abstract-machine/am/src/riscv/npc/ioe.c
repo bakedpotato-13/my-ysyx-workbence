@@ -1,7 +1,23 @@
 #include <am.h>
 #include <klib-macros.h>
+#include <stdio.h>
+
+#define NPC_UART_ADDR 0x10000000
 
 void __am_timer_init();
+
+void __am_gpu_config(AM_GPU_CONFIG_T *);
+void __am_gpu_status(AM_GPU_STATUS_T *);
+void __am_gpu_fbdraw(AM_GPU_FBDRAW_T *);
+
+void __am_uart_tx(AM_UART_TX_T *ctl) { 
+  volatile char *uart = (char *)NPC_UART_ADDR;
+  *uart = ctl->data; 
+}
+
+void __am_uart_rx(AM_UART_RX_T *ctl) { ctl->data = 0; }
+
+static void stub(void *buf) { /* 占位，啥也不做 */ }
 
 void __am_timer_rtc(AM_TIMER_RTC_T *);
 void __am_timer_uptime(AM_TIMER_UPTIME_T *);
@@ -19,9 +35,17 @@ static void *lut[128] = {
   [AM_INPUT_CONFIG] = __am_input_config,
   [AM_INPUT_KEYBRD] = __am_input_keybrd,
   [AM_UART_CONFIG]  = __am_uart_config,
+  [AM_UART_TX]      = __am_uart_tx,
+  [AM_UART_RX]      = __am_uart_rx,
+
+  [AM_GPU_CONFIG  ] = stub,
+  [AM_GPU_FBDRAW  ] = stub,
+  [AM_GPU_STATUS  ] = stub,
 };
 
-static void fail(void *buf) { panic("access nonexist register"); }
+int last_reg_fail = -1;
+// printf("fail reg=%d\n", last_reg_fail);
+static void fail(void *buf) { printf("fail reg=%d\n", last_reg_fail); panic("access nonexist register"); }
 
 bool ioe_init() {
   for (int i = 0; i < LENGTH(lut); i++)
@@ -30,5 +54,12 @@ bool ioe_init() {
   return true;
 }
 
-void ioe_read (int reg, void *buf) { ((handler_t)lut[reg])(buf); }
-void ioe_write(int reg, void *buf) { ((handler_t)lut[reg])(buf); }
+void ioe_read (int reg, void *buf) { 
+  last_reg_fail = reg;
+  ((handler_t)lut[reg])(buf); 
+}
+
+void ioe_write(int reg, void *buf) { 
+  last_reg_fail = reg;
+  ((handler_t)lut[reg])(buf); 
+}

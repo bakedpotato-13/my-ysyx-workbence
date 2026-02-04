@@ -67,7 +67,7 @@
 // simplification for conditional compilation
 #define __IGNORE(...)
 #define __KEEP(...) __VA_ARGS__
-// keep the code if a boolean macro is defined
+// keep the code if a boolean macro is defined 根据条件编译开关（macro 是否被定义），选择性地保留或忽略一段代码
 #define IFDEF(macro, ...) MUXDEF(macro, __KEEP, __IGNORE)(__VA_ARGS__)
 // keep the code if a boolean macro is undefined
 #define IFNDEF(macro, ...) MUXNDEF(macro, __KEEP, __IGNORE)(__VA_ARGS__)

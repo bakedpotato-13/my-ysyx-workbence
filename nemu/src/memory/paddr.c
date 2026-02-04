@@ -54,6 +54,9 @@ word_t paddr_read(paddr_t addr, int len) {    //在pmem_read这里可能会处�
   if (likely(in_pmem(addr))) return pmem_read(addr, len);
   IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
   out_of_bound(addr);
+#ifdef CONFIG_MTRACE
+  printf("mtrace: read addr=0x%08x len=%d\n", addr, len);   //mtrace
+#endif
   return 0;
 }
 
@@ -61,4 +64,7 @@ void paddr_write(paddr_t addr, int len, word_t data) {
   if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   out_of_bound(addr);
+#ifdef CONFIG_MTRACE
+  printf("mtrace: write addr=0x%08x len=%d data=0x%08x\n", addr, len, data);   //mtrace
+#endif
 }

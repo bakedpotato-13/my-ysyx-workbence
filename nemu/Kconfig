@@ -150,6 +150,14 @@ config ITRACE
   bool "Enable instruction tracer"
   default y
 
+#ifdef CONFIG_ITRINGBUF
+config ITRINGBUF
+  depends on ITRACE
+  bool "Enable instruction ring buffer"
+  default y
+  help
+    Enable the instruction ring buffer (trace last N instructions before abort/crash).
+
 config ITRACE_COND
   depends on ITRACE
   string "Only trace instructions when the condition is true"

@@ -17,11 +17,26 @@
 #include <device/alarm.h>
 #include <utils.h>
 
+// #define US_PER_INST 1
+// static uint64_t rtc_us = 0; //尝试修补timer_uptime
+
 static uint32_t *rtc_port_base = NULL;
 
+// void timer_tick_in_mainloop() {    //尝试修补timer_uptime
+//   // 在主循环每步或每N步调用
+//   rtc_us += US_PER_INST; // 例：1微秒一条
+// }
+
 static void rtc_io_handler(uint32_t offset, int len, bool is_write) {
+  // assert(offset == 0 || offset == 4);
+  // if (!is_write && offset == 4) {     //原本错误的点
+  //   uint64_t us = get_time();       
+  //   rtc_port_base[0] = (uint32_t)us;
+  //   rtc_port_base[1] = us >> 32;
+  // }
+
   assert(offset == 0 || offset == 4);
-  if (!is_write && offset == 4) {
+  if (!is_write && (offset == 0 || offset == 4)) {   //我已经认真看代码了，至少了解了数据怎么流动的，但是还是缺少些仔细，请认真RTFSC
     uint64_t us = get_time();
     rtc_port_base[0] = (uint32_t)us;
     rtc_port_base[1] = us >> 32;

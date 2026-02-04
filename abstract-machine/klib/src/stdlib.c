@@ -29,14 +29,26 @@ int atoi(const char* nptr) {
   return x;
 }
 
+uintptr_t align_up(uintptr_t addr, size_t align) {
+  return (addr + align - 1) & ~(align - 1);
+}
+
 void *malloc(size_t size) {
   // On native, malloc() will be called during initializaion of C runtime.
   // Therefore do not call panic() here, else it will yield a dead recursion:
   //   panic() -> putchar() -> (glibc) -> malloc() -> panic()
+  static uintptr_t curr = 0;
+  if (!curr) curr = (uintptr_t)heap.start;
+  curr = align_up(curr, 8);
+  void *ret = (void *)curr;
+  curr += size;
+
 #if !(defined(__ISA_NATIVE__) && defined(__NATIVE_USE_KLIB__))
-  panic("Not implemented");
+  //panic("Not implemented");
+  if (curr > (uintptr_t)heap.end) panic("Heap out of space!");
 #endif
-  return NULL;
+  return ret;
+  //return NULL;
 }
 
 void free(void *ptr) {

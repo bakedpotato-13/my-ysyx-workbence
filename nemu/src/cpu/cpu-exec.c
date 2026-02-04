@@ -20,13 +20,60 @@
 
 #include <debug.h>
 
-
+// extern void timer_tick_in_mainloop(); // 尝试修补timer_uptime
 /* The assembly code of instructions executed is only output to the screen
  * when the number of instructions executed is less than this value.
  * This is useful when you use the `si' command.
  * You can modify this value as you want.
  */
 #define MAX_INST_TO_PRINT 10        // 最大打印指令数 防止刷屏
+
+
+#ifdef CONFIG_ITRINGBUF
+
+#define ITRACE_BUF_SIZE 16
+typedef struct {    //回环指令
+  char buf[128];
+  vaddr_t pc;
+} itrace_t;
+
+static itrace_t iringbuf [ITRACE_BUF_SIZE];
+static int iringbuf_pos = 0;
+static bool iringbuf_full = false;
+
+void record_iringbuf(const Decode *s) {
+  snprintf(iringbuf[iringbuf_pos].buf, sizeof(iringbuf[iringbuf_pos].buf), "%s", s->logbuf);
+  iringbuf[iringbuf_pos].pc = s->pc;
+  iringbuf_pos++;
+  if (iringbuf_pos >= ITRACE_BUF_SIZE) {
+    iringbuf_pos = 0;
+    iringbuf_full = true;
+  }
+}
+
+void print_iringbuf(int err_pos) {   // err_pos: 当前坏指令在ringbuf中的位置
+  int n = iringbuf_full ? ITRACE_BUF_SIZE : iringbuf_pos;
+  int start = iringbuf_full ? iringbuf_pos : 0;
+  for (int i = 0; i < n; i++) {
+    int p = (start + i) % ITRACE_BUF_SIZE;
+    if (p == err_pos) printf("--> ");
+    else printf("    ");
+    printf("%s\n", iringbuf[p].buf);
+  }
+  printf("\n");
+  // int n = iringbuf_full ? ITRACE_BUF_SIZE : iringbuf_pos;
+  // int start = iringbuf_full ? iringbuf_pos : 0;
+  // for (int i = 0; i < n; i++) {
+  //   int p = (start + i) % ITRACE_BUF_SIZE;
+  //   // --> 标记当前指令
+  //   if (p == err_pos) printf("--> ");
+  //   else printf("    ");
+  //   printf("%s\n", iringbuf[p].buf);
+  // }
+  // printf("----\n");
+}
+#endif
+
 
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
@@ -54,6 +101,9 @@ static void exec_once(Decode *s, vaddr_t pc) {
   isa_exec_once(s);        //调用体系结构相关的执行函数（解码、执行一条指令）
   cpu.pc = s->dnpc;        //更新CPU的程序计数器
 #ifdef CONFIG_ITRACE
+#ifdef CONFIG_ITRINGBUF
+  record_iringbuf(s);     //添加iringbuf
+#endif
   char *p = s->logbuf;
   p += snprintf(p, sizeof(s->logbuf), FMT_WORD ":", s->pc);
   int ilen = s->snpc - s->pc;
@@ -83,7 +133,9 @@ static void execute(uint64_t n) {
   Decode s;
   for (;n > 0; n --) {
     exec_once(&s, cpu.pc);
+    // record_iringbuf(&s);          //添加iringbuf
     g_nr_guest_inst ++;
+    // timer_tick_in_mainloop();  //尝试修补timer_uptime
     trace_and_difftest(&s, cpu.pc);
     if (nemu_state.state != NEMU_RUNNING) break;    //如果仿真器状态变化则退出（如果遇到监视点等）
     IFDEF(CONFIG_DEVICE, device_update());
@@ -101,6 +153,9 @@ static void statistic() {
 
 //断言失败报告，显示寄存器状态和运行统计信息
 void assert_fail_msg() {
+#ifdef CONFIG_ITRINGBUF
+  print_iringbuf((iringbuf_pos + ITRACE_BUF_SIZE - 1) % ITRACE_BUF_SIZE);  //添加iringbuf
+#endif
   isa_reg_display();
   statistic();
 }

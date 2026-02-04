@@ -7,6 +7,12 @@ menuconfig DEVICE
 
 if DEVICE
 
+config DTRACE
+  bool "Enable device access trace"
+  default n
+  help
+    Output device access trace (dtrace) info to console.
+
 config HAS_PORT_IO
   bool
   default y if ISA_x86

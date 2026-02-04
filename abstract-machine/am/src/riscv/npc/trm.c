@@ -1,6 +1,7 @@
 #include <am.h>
 #include <klib-macros.h>
 
+
 extern char _heap_start;
 int main(const char *args);
 
@@ -12,9 +13,12 @@ Area heap = RANGE(&_heap_start, PMEM_END);
 static const char mainargs[MAINARGS_MAX_LEN] = TOSTRING(MAINARGS_PLACEHOLDER); // defined in CFLAGS
 
 void putch(char ch) {
+  AM_UART_TX_T ctl = {.data = ch}; //尝试
+  ioe_write(AM_UART_TX, &ctl);
 }
 
 void halt(int code) {
+  asm volatile("mv a0, %0; ebreak" : : "r"(code));
   while (1);
 }
 
