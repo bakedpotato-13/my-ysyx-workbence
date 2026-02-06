@@ -19,6 +19,7 @@
 #include <locale.h>
 
 #include <debug.h>
+#include <ftrace.h>  //添加ftrace
 
 // extern void timer_tick_in_mainloop(); // 尝试修补timer_uptime
 /* The assembly code of instructions executed is only output to the screen
@@ -100,6 +101,15 @@ static void exec_once(Decode *s, vaddr_t pc) {
   s->snpc = pc;
   isa_exec_once(s);        //调用体系结构相关的执行函数（解码、执行一条指令）
   cpu.pc = s->dnpc;        //更新CPU的程序计数器
+
+#ifdef CONFIG_FTRACE
+  if(((s->isa.inst) & 0x7f) == 0x67) {
+    ftrace_step(s->pc, s->isa.inst, cpu.gpr[1], cpu.gpr[s->jalr_rs1_idx]);
+  } else {
+    ftrace_step(s->pc, s->isa.inst, cpu.gpr[1], 0);
+  }
+#endif
+
 #ifdef CONFIG_ITRACE
 #ifdef CONFIG_ITRINGBUF
   record_iringbuf(s);     //添加iringbuf
@@ -181,6 +191,9 @@ void cpu_exec(uint64_t n) {
     case NEMU_RUNNING: nemu_state.state = NEMU_STOP; break;
 
     case NEMU_END: case NEMU_ABORT:
+#ifdef CONFIG_FTRACE
+      ftrace_output();  //添加ftrace
+#endif
       Log("nemu: %s at pc = " FMT_WORD,
           (nemu_state.state == NEMU_ABORT ? ANSI_FMT("ABORT", ANSI_FG_RED) :
            (nemu_state.halt_ret == 0 ? ANSI_FMT("HIT GOOD TRAP", ANSI_FG_GREEN) :

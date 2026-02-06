@@ -150,6 +150,13 @@ config ITRACE
   bool "Enable instruction tracer"
   default y
 
+config FTRACE
+    depends on TRACE
+    bool "Enable ELF symbol parsing for ftrace"
+    default y
+    help
+      If selected, ftrace will parse ELF symbol table to print function names in the trace log.
+
 #ifdef CONFIG_ITRINGBUF
 config ITRINGBUF
   depends on ITRACE

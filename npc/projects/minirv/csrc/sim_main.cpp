@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <sys/time.h>
 
+// #define wave  //是否开启波形
+
 // uint64_t get_time_ms() {
 //     struct timeval tv;
 //     gettimeofday(&tv, NULL);
@@ -33,14 +35,15 @@ uint64_t get_time_us() {
 #define RTC_ADDR_H      0xa00003fc
 
 #define ROM_BASE        0x80000000        //接入AM
-#define ROM_ADDR_WIDTH  20   //这些内存目前足够了
+#define ROM_ADDR_WIDTH  24   //这些内存目前足够了
 #define ROM_SIZE        (1 << ROM_ADDR_WIDTH)
 #define ROM_WORDS       (ROM_SIZE / 4)    // 1M字节ROM
 
 #define RAM_BASE        0x80000000      //接入AM
-#define RAM_ADDR_WIDTH  24
+// #define RAM_ADDR_WIDTH  24
+#define RAM_ADDR_WIDTH  27      //2^27 = 128M 与NEMU一致
 #define RAM_SIZE        (1 << RAM_ADDR_WIDTH)
-#define RAM_WORDS       (RAM_SIZE / 4)    // 16M字节RAM
+#define RAM_WORDS       (RAM_SIZE / 4)    
 //#define RAM_BASE        0x00000000        // C模拟器RAM从0地址起 测试sum mem
 
 // ROM只读
@@ -79,9 +82,6 @@ extern "C" int pmem_read(int addr) {
     if ((uint32_t)addr == UART_ADDR)   //简单实现
         return 0;
 
-    // if((uint32_t)addr == RTC_ADDR) {  // 时钟MMIO
-    //     return get_time_ms();
-    // }
     uint64_t us = get_time_us();
     if (addr == RTC_ADDR) return (uint32_t)(us & 0xffffffff);
     if (addr == RTC_ADDR_H) return (uint32_t)(us >> 32) & 0xffffffff;
@@ -98,11 +98,6 @@ extern "C" int pmem_read(int addr) {
         printf("[RAM] Read OOB: 0x%08x\n", addr);
         return 0;
     }
-    // 拼成32位小端word
-    // uint32_t data = 0;
-    // for (int i = 0; i < 4; i++) {
-    //     data |= ((uint32_t)ram[idx + i]) << (8 * i);
-    // }
     uint32_t data = 0;
     data |= ((uint32_t)ram[idx + 0]) << 0;
     data |= ((uint32_t)ram[idx + 1]) << 8;
@@ -197,30 +192,6 @@ extern "C" void npc_trap() {
     npc_trap_finish = true;
 }
 
-// 支持文本和bin两种ROM加载
-// void load_hex(const char* filename) {
-//     std::ifstream fin(filename);
-//     assert(fin && "[error] .hex open fail!");
-//     std::string line;
-//     int addr = 0;
-//     while (std::getline(fin, line)) {
-//         // 跳过空白和全是注释的行
-//         if (line.empty() || line.find_first_not_of(" \t\n\r") == std::string::npos)
-//             continue;
-//         // 跳过以#或//开头的注释行（如果你的hex文件里有）
-//         if (line[0] == '#' || (line[0] == '/' && line[1] == '/'))
-//             continue;
-//         try {
-//             pmem[addr++] = std::stoul(line, nullptr, 16);
-//         } catch (std::invalid_argument& e) {
-//             printf("[Error] Invalid line in HEX file: '%s'\n", line.c_str());
-//             continue;
-//         }
-//     }
-//     fin.close();
-// }
-
-
 void load_hex(const char* filename) {
     std::ifstream fin(filename);
     assert(fin && "[error] mem.hex open fail!");
@@ -299,19 +270,20 @@ void load_mem(const char* filename) {
 }
 
 int main(int argc, char** argv) {
-    Verilated::traceEverOn(true);
+    // Verilated::traceEverOn(true);
 
     Vtop* top = new Vtop;
-
+#ifdef wave
     VerilatedFstC* tfp = new VerilatedFstC;
     top->trace(tfp, 99);         // trace深度可调
     tfp->open("wave.fst"); //开启波形
+#endif
 
     for (int i = 0; i < ROM_WORDS; ++i) pmem[i] = 0;
     for (int i = 0; i < RAM_SIZE; ++i) ram[i] = 0;
 
     //load_mem("minirv/source/rom.mem"); // 或者load_mem
-    //load_hex("minirv/source/mem.hex");
+    // load_hex("minirv/source/mem.hex");  //C模拟测试sum mem
     const char *binpath = (argc > 1) ? argv[1] : "minirv/source/test.bin"; //接入AM
     load_bin(binpath);
     // for (int i = 0; i < 10; ++i)
@@ -321,37 +293,15 @@ int main(int argc, char** argv) {
     //top->inst = pmem[0];
     for (int i = 0; i < 10; ++i) { // 复位几个周期
         top->clk = 0; top->eval();
+#ifdef wave
         tfp->dump(i*2);             // 每零拍也可以dump波形
+#endif 
         top->clk = 1; top->eval();
+#ifdef wave
         tfp->dump(i*2+1);
+#endif
     }
     top->reset = 0;
-
-    // top->rom_data = pmem[0];
-    // top->clk = 0; top->eval(); tfp->dump(100);
-    // top->clk = 1; top->eval(); tfp->dump(101);
-
-    // 仿真主循环
-    // for (int cycle = 0; cycle < 100; ++cycle) {
-    //     // 喂ROM指令
-    //     // top->rom_data = pmem[top->pc / 4];
-
-    //     if (npc_trap_finish) break;
-    //     // 拉时钟前
-    //     top->clk = 0; top->eval();
-    //     tfp->dump(102+cycle * 2); // dump下降沿波形
-    //     // 拉时钟后
-    //     top->clk = 1; top->eval();
-
-    //     tfp->dump(102+cycle * 2 + 1); // dump上升沿波形
-    //     //top->inst = pmem[top->pc / 4];
-    //     // 可以添加更多监控
-    //     printf("cycle=%d, pc=0x%08x, a0=0x%08x\n",
-    //         cycle, top->pc, top->reg_a0);
-
-    //     if (Verilated::gotFinish()) break;
-    //     // 也可加断点: if(top->pc == 某地址) break;
-    // }
 
     int cycle = 0;
     while(1) {
@@ -361,9 +311,13 @@ int main(int argc, char** argv) {
             break;
         }
         top->clk = 0; top->eval();
+#ifdef wave
         tfp->dump(102+cycle * 2); // dump下降沿波形
+#endif
         top->clk = 1; top->eval();
+#ifdef wave
         tfp->dump(102+cycle * 2 + 1); // dump上升沿波形
+#endif
         //printf("pc=0x%08x, a0=0x%08x\n", top->pc, top->reg_a0);
         if (Verilated::gotFinish()) break;
         cycle++;
@@ -377,7 +331,9 @@ int main(int argc, char** argv) {
                   << ", code = 0x" << top->reg_a0 << std::endl;
         }
     }
+#ifdef wave
     tfp->close();
+#endif
     std::cout << "final: a0 = 0x" << std::hex << top->reg_a0 << std::endl;
     std::cout << "total cycles = " << cycle << std::endl;
     delete top;
