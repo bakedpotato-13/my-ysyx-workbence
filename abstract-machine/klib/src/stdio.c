@@ -92,9 +92,13 @@ int printf(const char *fmt, ...) {
                 break;
             }
             case 's': {
-                const char *s = va_arg(ap, const char *);
-                while (s && *s) { putch(*s++); total++; }
-                break;
+                // const char *s = va_arg(ap, const char *);
+                // while (s && *s) { putch(*s++); total++; }
+                // break;
+              const char *s = va_arg(ap, const char *);
+              if (!s) s = "(null)";
+              while (*s) { putch(*s++); total++; }
+              break;
             }
             default: // 未知格式，直接输出
                 putch('%'); putch(*fmt); total += 2;
@@ -307,17 +311,31 @@ int sprintf(char *out, const char *fmt, ...) {
         uint2str_fmt(numbuf, value, width, precision, zero_padding, minus);
         for (char *t = numbuf; *t; t++) *p++ = *t;
         cur++;
-      } else if (*cur == 's') {
+      } 
+      // else if (*cur == 's') {
+      //   const char *str = va_arg(ap, const char *);
+      //   int slen = strlen(str);
+      //   if (precision >= 0 && precision < slen)
+      //     slen = precision;
+      //   int padlen = width > slen ? width - slen : 0;
+      //   if (!minus) while (padlen--) *p++ = ' ';
+      //   for (int i = 0; i < slen; i++) *p++ = str[i];
+      //   if (minus) while (padlen--) *p++ = ' ';
+      //   cur++;
+      // } 
+      else if (*cur == 's') {
         const char *str = va_arg(ap, const char *);
+        if (!str) str = "(null)";
         int slen = strlen(str);
         if (precision >= 0 && precision < slen)
-          slen = precision;
+        slen = precision;
         int padlen = width > slen ? width - slen : 0;
         if (!minus) while (padlen--) *p++ = ' ';
         for (int i = 0; i < slen; i++) *p++ = str[i];
         if (minus) while (padlen--) *p++ = ' ';
         cur++;
-      } else if (*cur == '%') {
+      }
+      else if (*cur == '%') {
         *p++ = '%'; cur++;
       } else {
         *p++ = *cur; cur++;

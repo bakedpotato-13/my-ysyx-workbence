@@ -122,6 +122,7 @@ EXU exu (
 
 RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) gprfile ( //通用寄存器组
   .clk    (clk),
+  .reset  (reset),
   .wdata  (gpr_wdata),
   .waddr  (rd),
   .wen    (gpr_wen),

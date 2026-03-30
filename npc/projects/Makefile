@@ -47,6 +47,10 @@ BUILD_DIR := $(abspath $(PROJ_DIR)/build)
 OBJ_DIR   := $(BUILD_DIR)/obj_dir
 BIN       := $(BUILD_DIR)/$(PROJECT)
 
+# 添加IMG
+IMG ?=
+
+
 # Verilator flags (使用 --cc 模式)
 VERILATOR := verilator
 VERILATOR_CC_FLAGS := -MMD -cc -O3 --x-assign fast --x-initial fast --noassert
@@ -70,14 +74,15 @@ endif
 SRC_AUTO_BIND := $(abspath $(BUILD_DIR)/auto_bind.cpp)
 
 # C/C++ 源收集（项目 csrc 下）
-ALL_CSRC := $(wildcard $(CDIR)/*.cpp)
+ALL_CSRC := $(wildcard $(CDIR)/*.cpp) $(wildcard $(CDIR)/*.c)
 
 # 区分 sim 与 nvsim 的 C 源，避免 multiple main，并确保 sim 不依赖 auto_bind
-CSRCS_SIM := $(filter-out $(CDIR)/main.cpp,$(ALL_CSRC))
+# CSRCS_SIM := $(filter-out $(CDIR)/main.cpp,$(ALL_CSRC))
+CSRCS_SIM := $(ALL_CSRC)
 CSRCS_NVSIM := $(filter-out $(CDIR)/sim_main.cpp,$(ALL_CSRC)) $(SRC_AUTO_BIND)
 
 # project.mk 可以设置 EXTRA_INC 和 EXTRA_CXXFLAGS（可选）
-INCFLAGS := $(if $(EXTRA_INC),$(addprefix -I,$(EXTRA_INC)),) -I$(CDIR)
+INCFLAGS := -I$(CAPSTONE_INC) $(if $(EXTRA_INC),$(addprefix -I,$(EXTRA_INC)),) -I$(CDIR) -I$(PROJ_DIR)/include
 CXXFLAGS := $(INCFLAGS) -DTOP_NAME="\"V$(TOPNAME)\"" $(EXTRA_CXXFLAGS)
 
 # 尝试包含 nvboard.mk（如果 NVBOARD_HOME 设置了）
@@ -136,12 +141,26 @@ endif
 	@echo "Using TOPNAME = $(TOPNAME)"
 	@if [ -z "$(CSRCS_SIM)" ]; then echo "WARNING: no C/C++ sim sources found in $(CDIR) (expect sim_main.cpp)"; fi
 
+LAST_BUILD_ARGS_FILE := $(BUILD_DIR)/.last_build_args
+CUR_BUILD_ARGS := $(PROJECT)-$(CONFIG_ITRACE)-$(CXXFLAGS)-$(LDFLAGS)
+
 _build_sim:
 	@mkdir -p $(BUILD_DIR) $(OBJ_DIR)
+
+	@mkdir -p $(BUILD_DIR)
+	@if [ ! -f "$(LAST_BUILD_ARGS_FILE)" ] \
+		|| [ "$$(cat $(LAST_BUILD_ARGS_FILE))" != "$(CUR_BUILD_ARGS)" ]; then \
+		echo "==== Build argument changed, auto cleaning..."; \
+		$(MAKE) -f $(MAKEFILE_PATH) clean PROJECT=$(PROJECT); \
+	fi
+	@mkdir -p $(BUILD_DIR)
+	@echo "$(CUR_BUILD_ARGS)" > $(LAST_BUILD_ARGS_FILE)
+
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "Calling verilator to generate C++ model and Makefile (--cc mode)..."
 	@echo "$(VERILATOR) $(VERILATOR_CC_FLAGS) --top-module $(TOPNAME) --cc $(VSRCS) --exe $(CSRCS_SIM) --Mdir $(OBJ_DIR) --trace-fst"
-	@env -u VERILATOR_ROOT $(VERILATOR) $(VERILATOR_CC_FLAGS) --top-module $(TOPNAME) --cc $(VSRCS) --exe $(CSRCS_SIM) --Mdir $(OBJ_DIR) --trace-fst
+# 	@env -u VERILATOR_ROOT $(VERILATOR) $(VERILATOR_CC_FLAGS) --top-module $(TOPNAME) --cc $(VSRCS) --exe $(CSRCS_SIM) --Mdir $(OBJ_DIR) --trace-fst
+	@env -u VERILATOR_ROOT $(VERILATOR) $(VERILATOR_CC_FLAGS) --top-module $(TOPNAME) --cc $(VSRCS) --exe $(CSRCS_SIM) --Mdir $(OBJ_DIR) --trace-fst --CFLAGS "$(CXXFLAGS)" --LDFLAGS "$(LDFLAGS)"
 	@echo "Building generated files in $(OBJ_DIR) ..."
 	@cd $(OBJ_DIR) && if [ -f V$(TOPNAME).mk ]; then make -f V$(TOPNAME).mk; else echo "ERROR: V$(TOPNAME).mk not found in $(OBJ_DIR)"; exit 1; fi
 	@# 如果生成了可执行则复制到 $(BIN)
@@ -150,7 +169,9 @@ _build_sim:
 #运行可执行并尝试用gtkwave打开波形
 _run_and_view:
 	@echo "Running simulation binary (if exists) ..."
-	@if [ -x "$(abspath $(BIN))" ]; then "$(abspath $(BIN))"; else echo "No executable found at $(abspath $(BIN)) to run."; fi
+	@if [ -x "$(abspath $(BIN))" ]; then \
+	"$(abspath $(BIN))" $(if $(IMG),"$(abspath $(IMG))",); \
+	else echo "No executable found at $(abspath $(BIN)) to run."; fi
 # 	自动打开波形（优先 wave.fst，再 wave.vcd），检查当前工作目录与项目 build 目录
 # 	@if [ $(OPEN_WAVE) -eq 1 ]; then 
 	@if [ "$(OPEN_WAVE)" = "1" ]; then \
@@ -269,3 +290,30 @@ $(TIMING_RPT): $(STA_TCL) $(SDC_FILE) $(FIXED_NETLIST)
 	@echo "Running iEDA STA for top: $(SYN_TOP)"
 	@set -o pipefail; $(IEDA) -script $^ $(SYN_TOP) nangate45 2>&1 | tee $(TIMING_DIR)/sta.log
 
+
+# ==== Capstone路径 ====
+CAPSTONE_ROOT := $(NEMU_HOME)/tools/capstone/repo
+CAPSTONE_INC  := $(CAPSTONE_ROOT)/include
+
+ifeq ($(CONFIG_ITRACE),1)
+CFLAGS   += -DCONFIG_ITRACE -I$(CAPSTONE_INC)
+CXXFLAGS += -DCONFIG_ITRACE -I$(CAPSTONE_INC)
+LDFLAGS  += -L$(CAPSTONE_ROOT) -lcapstone
+
+# 自动编译capstone（缺少时自动生成）
+$(CDIR)/disasm.c: $(CAPSTONE_ROOT)/libcapstone.so.5
+$(CAPSTONE_ROOT)/libcapstone.so.5:
+	$(MAKE) -C $(NEMU_HOME)/tools/capstone
+endif
+
+#添加mtrace
+ifeq ($(CONFIG_MTRACE),1)
+CFLAGS   += -DCONFIG_MTRACE
+CXXFLAGS += -DCONFIG_MTRACE
+endif
+
+# 添加ftrace
+ifeq ($(CONFIG_FTRACE),1)
+CFLAGS   += -DCONFIG_FTRACE
+CXXFLAGS += -DCONFIG_FTRACE
+endif

@@ -27,7 +27,7 @@ image: image-dep
 
 run: insert-arg
 # 	echo "TODO: add command here to run simulation"
-	cp $(IMAGE).bin $(NPC_HOME)/projects/minirv/source/test.bin
-	make -C $(NPC_HOME)/projects PROJECT=minirv sim OPEN_WAVE=$(OPEN_WAVE) 
+# 	cp $(IMAGE).bin $(NPC_HOME)/projects/minirv/source/test.bin
+	make -C $(NPC_HOME)/projects PROJECT=minirv sim IMG=$(IMAGE).bin OPEN_WAVE=$(OPEN_WAVE)
 
 .PHONY: insert-arg

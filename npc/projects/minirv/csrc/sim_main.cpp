@@ -8,7 +8,17 @@
 #include <cstdint>
 #include <sys/time.h>
 
+#include "npc_sdb.h"
+#include "npc_mtrace.h"   //尝试添加比较完善的mtrace
+#include "itrace.h"
+#include "disasm.h"
+
+#ifdef CONFIG_FTRACE
+#include "ftrace.h"
+#endif
+
 // #define wave  //是否开启波形
+// #define sdb   //是否进入监视器
 
 // uint64_t get_time_ms() {
 //     struct timeval tv;
@@ -104,6 +114,11 @@ extern "C" int pmem_read(int addr) {
     data |= ((uint32_t)ram[idx + 2]) << 16;
     data |= ((uint32_t)ram[idx + 3]) << 24;
     //printf("[C RAM READ] addr=0x%x data=0x%x\n", idx, data);
+
+#ifdef CONFIG_MTRACE
+    mtrace_mem_read(addr, 4, data, NULL);
+#endif
+
     return data;
 }
 
@@ -135,6 +150,9 @@ extern "C" void pmem_write(int addr, int data, char wmask) {
             ram[idx + i] = (data >> (8 * i)) & 0xff;
         }
     }
+#ifdef CONFIG_MTRACE
+    mtrace_mem_write(addr, 4, data, wmask, NULL);
+#endif
     //printf("new ram[%d]= 0x%08x\n", idx, ram[idx]);
 }
 // extern "C" int pmem_read(int raddr) {
@@ -269,73 +287,121 @@ void load_mem(const char* filename) {
     fin.close();
 }
 
-int main(int argc, char** argv) {
-    // Verilated::traceEverOn(true);
+// int main(int argc, char** argv) {
+//     // Verilated::traceEverOn(true);
 
+//     Vtop* top = new Vtop;
+// #ifdef wave
+//     VerilatedFstC* tfp = new VerilatedFstC;
+//     top->trace(tfp, 99);         // trace深度可调
+//     tfp->open("wave.fst"); //开启波形
+// #endif
+
+//     for (int i = 0; i < ROM_WORDS; ++i) pmem[i] = 0;
+//     for (int i = 0; i < RAM_SIZE; ++i) ram[i] = 0;
+
+//     //load_mem("minirv/source/rom.mem"); // 或者load_mem
+//     // load_hex("minirv/source/mem.hex");  //C模拟测试sum mem
+//     const char *binpath = (argc > 1) ? argv[1] : "minirv/source/test.bin"; //接入AM
+//     load_bin(binpath);
+//     // for (int i = 0; i < 10; ++i)
+//     //    printf("pmem[%d]=0x%08x\n", i, pmem[i]);
+
+//     top->reset = 1;
+//     //top->inst = pmem[0];
+//     for (int i = 0; i < 10; ++i) { // 复位几个周期
+//         top->clk = 0; top->eval();
+// #ifdef wave
+//         tfp->dump(i*2);             // 每零拍也可以dump波形
+// #endif 
+//         top->clk = 1; top->eval();
+// #ifdef wave
+//         tfp->dump(i*2+1);
+// #endif
+//     }
+//     top->reset = 0;
+
+//     int cycle = 0;
+//     while(1) {
+//         //printf("pc=0x%08x, inst=0x%08x, a0=0x%08x\n", top->pc, top->debug_inst, top->reg_a0);
+//         if (npc_trap_finish) {
+//             //puts("ebreak, simulation finished");
+//             break;
+//         }
+//         top->clk = 0; top->eval();
+// #ifdef wave
+//         tfp->dump(102+cycle * 2); // dump下降沿波形
+// #endif
+//         top->clk = 1; top->eval();
+// #ifdef wave
+//         tfp->dump(102+cycle * 2 + 1); // dump上升沿波形
+// #endif
+//         //printf("pc=0x%08x, a0=0x%08x\n", top->pc, top->reg_a0);
+//         if (Verilated::gotFinish()) break;
+//         cycle++;
+//         // if(cycle > 10000) break; //防止一直循环
+//     }
+//     if(npc_trap_finish) {
+//         if (top->reg_a0 == 0) {
+//         std::cout << "\033[1;32mHIT GOOD TRAP\033[0m at pc = 0x" << std::hex << top->pc << std::endl;
+//         } else {
+//         std::cout << "\033[1;31mHIT BAD TRAP\033[0m at pc = 0x" << std::hex << top->pc 
+//                   << ", code = 0x" << top->reg_a0 << std::endl;
+//         }
+//     }
+// #ifdef wave
+//     tfp->close();
+// #endif
+//     std::cout << "final: a0 = 0x" << std::hex << top->reg_a0 << std::endl;
+//     std::cout << "total cycles = " << cycle << std::endl;
+//     delete top;
+//     return 0;
+// }
+
+int main(int argc, char **argv) { //尝试添加gdb
     Vtop* top = new Vtop;
-#ifdef wave
-    VerilatedFstC* tfp = new VerilatedFstC;
-    top->trace(tfp, 99);         // trace深度可调
-    tfp->open("wave.fst"); //开启波形
-#endif
-
     for (int i = 0; i < ROM_WORDS; ++i) pmem[i] = 0;
     for (int i = 0; i < RAM_SIZE; ++i) ram[i] = 0;
-
-    //load_mem("minirv/source/rom.mem"); // 或者load_mem
-    // load_hex("minirv/source/mem.hex");  //C模拟测试sum mem
-    const char *binpath = (argc > 1) ? argv[1] : "minirv/source/test.bin"; //接入AM
+    const char *binpath = (argc > 1) ? argv[1] : "minirv/source/test.bin";
+    printf("[NPC] argc=%d, binpath=%s\n", argc, binpath);
     load_bin(binpath);
-    // for (int i = 0; i < 10; ++i)
-    //    printf("pmem[%d]=0x%08x\n", i, pmem[i]);
+
+#ifdef CONFIG_FTRACE
+    char elf_path[256] = {0};
+    strncpy(elf_path, binpath, sizeof(elf_path) - 1);
+    char* dot = strrchr(elf_path, '.');
+    if (dot && strcmp(dot, ".bin") == 0) {
+      strcpy(dot, ".elf");
+      printf("[ftrace] try to load ELF: %s\n", elf_path);
+      elf_load_symbols(elf_path);
+    } else {
+    printf("[ftrace] binpath is not .bin, skip infer elf: %s\n", binpath);
+    }
+#endif
 
     top->reset = 1;
-    //top->inst = pmem[0];
-    for (int i = 0; i < 10; ++i) { // 复位几个周期
+    for (int i = 0; i < 10; ++i) {
         top->clk = 0; top->eval();
-#ifdef wave
-        tfp->dump(i*2);             // 每零拍也可以dump波形
-#endif 
         top->clk = 1; top->eval();
-#ifdef wave
-        tfp->dump(i*2+1);
-#endif
     }
     top->reset = 0;
+#ifdef CONFIG_ITRACE
+    init_disasm(); // 初始化capstone库
+    itrace_init("minirv/build/itrace-log.txt"); // 日志输出到build
+#endif
+    sdb_mainloop(top);  // 进入sdb命令行
+    
+#ifdef CONFIG_ITRACE
+    itrace_output();     // 程序终止时自动输出日志
+#endif
 
-    int cycle = 0;
-    while(1) {
-        //printf("pc=0x%08x, inst=0x%08x, a0=0x%08x\n", top->pc, top->debug_inst, top->reg_a0);
-        if (npc_trap_finish) {
-            //puts("ebreak, simulation finished");
-            break;
-        }
-        top->clk = 0; top->eval();
-#ifdef wave
-        tfp->dump(102+cycle * 2); // dump下降沿波形
+#ifdef CONFIG_FTRACE
+    ftrace_output();
 #endif
-        top->clk = 1; top->eval();
-#ifdef wave
-        tfp->dump(102+cycle * 2 + 1); // dump上升沿波形
+
+#ifdef CONFIG_MTRACE
+    mtrace_close();
 #endif
-        //printf("pc=0x%08x, a0=0x%08x\n", top->pc, top->reg_a0);
-        if (Verilated::gotFinish()) break;
-        cycle++;
-        // if(cycle > 10000) break; //防止一直循环
-    }
-    if(npc_trap_finish) {
-        if (top->reg_a0 == 0) {
-        std::cout << "\033[1;32mHIT GOOD TRAP\033[0m at pc = 0x" << std::hex << top->pc << std::endl;
-        } else {
-        std::cout << "\033[1;31mHIT BAD TRAP\033[0m at pc = 0x" << std::hex << top->pc 
-                  << ", code = 0x" << top->reg_a0 << std::endl;
-        }
-    }
-#ifdef wave
-    tfp->close();
-#endif
-    std::cout << "final: a0 = 0x" << std::hex << top->reg_a0 << std::endl;
-    std::cout << "total cycles = " << cycle << std::endl;
     delete top;
     return 0;
 }
