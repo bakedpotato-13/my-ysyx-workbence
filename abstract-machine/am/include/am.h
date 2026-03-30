@@ -13,6 +13,7 @@
 #define MMAP_WRITE 0x00000002 // can write
 
 // Memory area for [@start, @end)
+//这里定义了内存区域
 typedef struct {
   void *start, *end;
 } Area;

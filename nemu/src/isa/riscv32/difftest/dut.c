@@ -18,7 +18,18 @@
 #include "../local-include/reg.h"
 
 bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {
-  return false;
+  // return false;
+  for(int i = 0; i < 32; i++) {
+    if (ref_r->gpr[i] != cpu.gpr[i]) {
+      printf("Register %s mismatch at pc = " FMT_WORD " : REF = " FMT_WORD " , DUT = " FMT_WORD "\n", reg_name(i), pc, ref_r->gpr[i], cpu.gpr[i]);
+      return false;
+    }
+  }
+  if (ref_r->pc != cpu.pc) {
+    printf("PC mismatch: REF = " FMT_WORD " DUT = " FMT_WORD "\n", ref_r->pc, cpu.pc);
+    return false;
+  }
+  return true;
 }
 
 void isa_difftest_attach() {

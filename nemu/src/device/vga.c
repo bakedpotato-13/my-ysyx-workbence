@@ -74,6 +74,13 @@ static inline void update_screen() {
 void vga_update_screen() {
   // TODO: call `update_screen()` when the sync register is non-zero,
   // then zero out the sync register
+#ifdef CONFIG_VGA_SHOW_SCREEN
+  if (vgactl_port_base[1]) {
+    update_screen();
+    vgactl_port_base[1] = 0;
+  }
+#endif
+
 }
 
 void init_vga() {

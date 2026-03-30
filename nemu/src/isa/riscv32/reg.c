@@ -14,6 +14,7 @@
 ***************************************************************************************/
 
 #include <isa.h>
+#include <cpu/cpu.h>
 #include "local-include/reg.h"
 
 const char *regs[] = {
@@ -24,8 +25,23 @@ const char *regs[] = {
 };
 
 void isa_reg_display() {
+  for(int i = 0; i < 32; i++) {
+    printf("%3s: 0x%08x\t", regs[i], cpu.gpr[i]);
+    if ((i + 1) % 4 == 0) printf("\n");
+  }
+  printf(" pc: 0x%08x\n", cpu.pc);
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {
+  if (!success) return 0;
+  *success = true;
+  // 可以让用户输入"$a0"或者"a0"，都能查
+  const char *regname = s;
+  if (s[0] == '$') regname = s+1;
+  if (strcmp(regname, "pc") == 0) return cpu.pc;
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(regname, regs[i]) == 0) return cpu.gpr[i];
+  }
+  *success = false;
   return 0;
 }

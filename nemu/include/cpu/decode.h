@@ -22,6 +22,10 @@ typedef struct Decode {
   vaddr_t pc;
   vaddr_t snpc; // static next pc
   vaddr_t dnpc; // dynamic next pc
+  
+  uint32_t jalr_rs1_idx;
+  uint32_t jalr_target;
+  
   ISADecodeInfo isa;
   IFDEF(CONFIG_ITRACE, char logbuf[128]);
 } Decode;
@@ -96,7 +100,7 @@ finish:
   } \
 } while (0)
 
-#define INSTPAT_START(name) { const void * __instpat_end = &&concat(__instpat_end_, name);
+#define INSTPAT_START(name) { const void * __instpat_end = &&concat(__instpat_end_, name); //定义一个跳转指针指向当前块结尾指针
 #define INSTPAT_END(name)   concat(__instpat_end_, name): ; }
 
 #endif

@@ -125,7 +125,11 @@ config CC_ASAN
 endmenu
 
 menu "Testing and Debugging"
-
+config WATCHPOINT
+  bool "Enable watchpoint"
+  default y
+  help
+    Enable watchpoint (expression monitoring) functionality.
 
 config TRACE
   bool "Enable tracer"
@@ -145,6 +149,21 @@ config ITRACE
   depends on TRACE && TARGET_NATIVE_ELF && ENGINE_INTERPRETER
   bool "Enable instruction tracer"
   default y
+
+config FTRACE
+    depends on TRACE
+    bool "Enable ELF symbol parsing for ftrace"
+    default y
+    help
+      If selected, ftrace will parse ELF symbol table to print function names in the trace log.
+
+#ifdef CONFIG_ITRINGBUF
+config ITRINGBUF
+  depends on ITRACE
+  bool "Enable instruction ring buffer"
+  default y
+  help
+    Enable the instruction ring buffer (trace last N instructions before abort/crash).
 
 config ITRACE_COND
   depends on ITRACE

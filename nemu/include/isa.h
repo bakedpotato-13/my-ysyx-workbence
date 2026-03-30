@@ -11,6 +11,7 @@
 * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 *
 * See the Mulan PSL v2 for more details.
+* ISA相关
 ***************************************************************************************/
 
 #ifndef __ISA_H__

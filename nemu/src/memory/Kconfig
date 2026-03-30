@@ -31,4 +31,11 @@ config MEM_RANDOM
   help
     This may help to find undefined behaviors.
 
+config MTRACE
+  bool "Enable memory access trace (mtrace)"
+  default n
+  help
+    Enable printing trace information for every memory access (read/write). 
+    Useful for debugging memory accesses.
+
 endmenu #MEMORY

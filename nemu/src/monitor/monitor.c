@@ -16,6 +16,10 @@
 #include <isa.h>
 #include <memory/paddr.h>
 
+
+#include <ftrace.h>
+
+
 void init_rand();
 void init_log(const char *log_file);
 void init_mem();
@@ -32,8 +36,8 @@ static void welcome() {
   Log("Build time: %s, %s", __TIME__, __DATE__);
   printf("Welcome to %s-NEMU!\n", ANSI_FMT(str(__GUEST_ISA__), ANSI_FG_YELLOW ANSI_BG_RED));
   printf("For help, type \"help\"\n");
-  Log("Exercise: Please remove me in the source code and compile NEMU again.");
-  assert(0);
+  //Log("Exercise: Please remove me in the source code and compile NEMU again.");
+  //assert(0);
 }
 
 #ifndef CONFIG_TARGET_AM
@@ -84,7 +88,7 @@ static int parse_args(int argc, char *argv[]) {
       case 'p': sscanf(optarg, "%d", &difftest_port); break;
       case 'l': log_file = optarg; break;
       case 'd': diff_so_file = optarg; break;
-      case 1: img_file = optarg; return 0;
+      case 1: img_file = optarg; break;   
       default:
         printf("Usage: %s [OPTION...] IMAGE [args]\n\n", argv[0]);
         printf("\t-b,--batch              run with batch mode\n");
@@ -95,6 +99,22 @@ static int parse_args(int argc, char *argv[]) {
         exit(0);
     }
   }
+
+#ifdef CONFIG_FTRACE
+  char elf_path[256] = {0};
+  if (img_file && strstr(img_file, ".bin")) {
+    strncpy(elf_path, img_file, sizeof(elf_path) - 1);     // 只拷贝255，保证最后有空间补0
+    elf_path[sizeof(elf_path) - 1] = 0;                    // 强制以\0结尾
+    char *dot = strrchr(elf_path, '.');
+    if(dot && strcmp(dot, ".bin") == 0) {
+        strcpy(dot, ".elf");  // .elf比.bin短，不会溢出
+    }
+    printf("[ftrace] try to load ELF: %s\n", elf_path);
+    elf_load_symbols(elf_path);
+  } else {
+    printf("[ftrace] img_file不是bin或为空，不加载ELF符号\n");
+  }
+#endif
   return 0;
 }
 

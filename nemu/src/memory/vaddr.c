@@ -25,5 +25,5 @@ word_t vaddr_read(vaddr_t addr, int len) {
 }
 
 void vaddr_write(vaddr_t addr, int len, word_t data) {
-  paddr_write(addr, len, data);
+  paddr_write(addr, len, data);   //这里的len应该算是字节数1是最低字节
 }

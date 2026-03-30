@@ -40,4 +40,6 @@
 
 #define TODO() panic("please implement me")
 
+bool scan_watchpoint_change();
+
 #endif

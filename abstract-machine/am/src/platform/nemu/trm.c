@@ -12,8 +12,7 @@ void putch(char ch) {
 }
 
 void halt(int code) {
-  nemu_trap(code);
-
+  nemu_trap(code);   // 退出
   // should not reach here
   while (1);
 }
